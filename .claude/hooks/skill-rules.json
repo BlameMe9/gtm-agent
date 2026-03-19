@@ -16,19 +16,19 @@
     "contextPattern": 2
   },
   "directoryMappings": {
-    "src/components/core": "core-components",
-    "src/components": "core-components",
-    "src/screens": "navigation-architecture",
-    "src/navigation": "navigation-architecture",
-    "src/hooks": "react-ui-patterns",
-    "src/graphql": "graphql-schema",
-    "src/localization": "i18n-translations",
-    "src/state": "state-management",
-    "src/contexts": "state-management",
-    ".maestro": "maestro-e2e",
+    "components/ui": "core-components",
+    "components": "core-components",
+    "lib/hooks": "react-ui-patterns",
+    "lib/graphql": "graphql-schema",
+    "app/api": "api-design",
+    "app": "react-ui-patterns",
+    "lib": "typescript-conventions",
+    "lib/state": "state-management",
+    "lib/contexts": "state-management",
+    "lib/i18n": "i18n-translations",
+    "__tests__": "testing-patterns",
     ".github/workflows": "github-actions",
-    "src/utils/sentry": "analytics-tracking",
-    "src/datadog": "analytics-tracking"
+    "lib/sentry": "analytics-tracking"
   },
   "skills": {
     "storybook": {
@@ -47,34 +47,34 @@
       "relatedSkills": ["core-components"]
     },
     "testing-patterns": {
-      "description": "Jest testing patterns and TDD workflow",
+      "description": "Jest/Vitest testing patterns, React Testing Library, and TDD workflow",
       "priority": 9,
       "triggers": {
-        "keywords": ["test", "jest", "spec", "tdd", "mock", "factory"],
+        "keywords": ["test", "jest", "vitest", "spec", "tdd", "mock", "factory"],
         "keywordPatterns": ["\\btest(?:s|ing)?\\b", "\\bspec\\b", "unit test"],
-        "pathPatterns": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/test-utils/**", "**/__mocks__/**"],
+        "pathPatterns": ["**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/test-utils/**", "**/__mocks__/**", "__tests__/**"],
         "intentPatterns": [
           "(?:write|add|create|fix).*(?:test|spec)",
           "(?:test|spec).*(?:for|of|the)",
           "(?:red.green.refactor|tdd)"
         ],
-        "contentPatterns": ["describe\\(", "it\\(", "expect\\(", "jest\\.mock", "getMock"]
+        "contentPatterns": ["describe\\(", "it\\(", "expect\\(", "jest\\.mock", "getMock", "userEvent"]
       },
-      "excludePatterns": ["e2e", "maestro", "end-to-end"]
+      "excludePatterns": ["e2e", "end-to-end"]
     },
-    "formik-patterns": {
-      "description": "Formik form handling with validation",
+    "form-patterns": {
+      "description": "React Hook Form with Zod validation and shadcn/ui form components",
       "priority": 7,
       "triggers": {
-        "keywords": ["form", "formik", "validation", "yup", "input field"],
-        "keywordPatterns": ["\\bform(?:s)?\\b", "Form\\b", "\\bvalidat(?:e|ion)\\b"],
-        "pathPatterns": ["**/*Form.tsx", "**/*Form/**", "**/forms/**"],
+        "keywords": ["form", "react-hook-form", "validation", "zod", "input field", "shadcn form"],
+        "keywordPatterns": ["\\bform(?:s)?\\b", "Form\\b", "\\bvalidat(?:e|ion)\\b", "\\bzod\\b"],
+        "pathPatterns": ["**/*Form.tsx", "**/*Form/**", "**/forms/**", "**/form-*.tsx"],
         "intentPatterns": [
           "(?:create|build|add).*(?:form)",
           "(?:form).*(?:validation|submit|field)",
           "(?:validat(?:e|ion)).*(?:schema|rule)"
         ],
-        "contentPatterns": ["useFormik", "Formik", "FormikProvider", "yup\\."]
+        "contentPatterns": ["useForm", "zodResolver", "Controller", "z\\.object", "z\\.string", "FormField", "FormMessage"]
       },
       "excludePatterns": ["format", "transform", "platform"]
     },
@@ -94,21 +94,6 @@
       },
       "relatedSkills": ["react-ui-patterns"]
     },
-    "navigation-architecture": {
-      "description": "React Navigation patterns and deep linking",
-      "priority": 7,
-      "triggers": {
-        "keywords": ["navigation", "navigate", "screen", "route", "stack", "tab", "drawer", "deep link"],
-        "keywordPatterns": ["\\bscreen\\b", "\\bnavigate\\b", "\\broute\\b"],
-        "pathPatterns": ["**/navigation/**", "**/screens/**", "**/*Screen.tsx", "**/*Stack.tsx"],
-        "intentPatterns": [
-          "(?:add|create|new).*(?:screen)",
-          "(?:navigate|go).*(?:to|back)",
-          "(?:screen).*(?:param|prop)"
-        ],
-        "contentPatterns": ["useNavigation", "navigation\\.navigate", "createStackNavigator", "RootStackParamList"]
-      }
-    },
     "i18n-translations": {
       "description": "Internationalization and translation patterns",
       "priority": 6,
@@ -124,17 +109,17 @@
       }
     },
     "core-components": {
-      "description": "Core component library and design system",
+      "description": "shadcn/ui component library and Tailwind CSS design system",
       "priority": 7,
       "triggers": {
-        "keywords": ["component", "ui", "button", "text", "box", "hstack", "vstack", "token"],
-        "keywordPatterns": ["\\bcomponent\\b", "\\$[a-z]+\\d*"],
-        "pathPatterns": ["**/components/core/**", "**/components/**/*.tsx"],
+        "keywords": ["component", "ui", "button", "card", "dialog", "shadcn", "tailwind", "token"],
+        "keywordPatterns": ["\\bcomponent\\b", "\\bshadcn\\b", "\\btailwind\\b"],
+        "pathPatterns": ["**/components/ui/**", "**/components/**/*.tsx"],
         "intentPatterns": [
           "(?:create|build|add).*(?:component)",
           "(?:style|design).*(?:component|ui)"
         ],
-        "contentPatterns": ["from 'components/core", "Box", "HStack", "VStack", "Text"]
+        "contentPatterns": ["from \"@/components/ui", "className=", "cn\\(", "Button", "Card", "Dialog"]
       },
       "excludePatterns": ["storybook", "test"]
     },
@@ -153,17 +138,17 @@
       "excludePatterns": ["fix typo", "fix formatting", "fix lint"]
     },
     "state-management": {
-      "description": "Redux Toolkit, Jotai, Apollo Client state patterns",
+      "description": "Redux Toolkit, Zustand, Jotai, React Context state patterns",
       "priority": 6,
       "triggers": {
-        "keywords": ["state", "redux", "jotai", "atom", "store", "slice", "context", "provider"],
-        "keywordPatterns": ["\\bstate\\b", "\\bredux\\b", "\\batom\\b", "\\bstore\\b"],
+        "keywords": ["state", "redux", "zustand", "jotai", "atom", "store", "slice", "context", "provider"],
+        "keywordPatterns": ["\\bstate\\b", "\\bredux\\b", "\\batom\\b", "\\bstore\\b", "\\bzustand\\b"],
         "pathPatterns": ["**/state/**", "**/store/**", "**/contexts/**", "**/*Atom.ts", "**/*Slice.ts"],
         "intentPatterns": [
           "(?:manage|handle).*(?:state)",
-          "(?:create|add).*(?:atom|slice|context)"
+          "(?:create|add).*(?:atom|slice|context|store)"
         ],
-        "contentPatterns": ["useAtom", "useSelector", "createSlice", "atom\\("]
+        "contentPatterns": ["useAtom", "useSelector", "createSlice", "atom\\(", "create\\("]
       },
       "excludePatterns": ["state of", "current state", "error state"]
     },
@@ -182,12 +167,12 @@
       }
     },
     "analytics-tracking": {
-      "description": "Analytics with Amplitude, FullStory, Datadog, Sentry",
+      "description": "Analytics with Sentry, Amplitude, FullStory, Datadog",
       "priority": 5,
       "triggers": {
         "keywords": ["analytics", "tracking", "amplitude", "fullstory", "datadog", "event", "sentry"],
         "keywordPatterns": ["\\btrack\\b", "\\bevent\\b", "\\blog\\b.*event"],
-        "pathPatterns": ["**/analytics/**", "**/tracking/**", "**/datadog/**", "**/sentry/**"],
+        "pathPatterns": ["**/analytics/**", "**/tracking/**", "**/sentry/**"],
         "intentPatterns": [
           "(?:track|log).*(?:event|action)",
           "(?:add).*(?:analytics|tracking)"
@@ -195,63 +180,52 @@
         "contentPatterns": ["Analytics\\.log", "logEvent", "Sentry\\."]
       }
     },
-    "list-pagination": {
-      "description": "FlashList, pagination, infinite scroll patterns",
-      "priority": 5,
-      "triggers": {
-        "keywords": ["pagination", "flashlist", "infinite", "scroll", "list", "flatlist", "pull to refresh"],
-        "keywordPatterns": ["\\blist\\b", "paginate", "infinite.scroll"],
-        "pathPatterns": ["**/*List.tsx", "**/*List/**"],
-        "intentPatterns": [
-          "(?:add|implement).*(?:pagination|infinite)",
-          "(?:paginate).*(?:data|list)"
-        ],
-        "contentPatterns": ["FlashList", "onEndReached", "onRefresh", "ListRenderItem"]
-      },
-      "excludePatterns": ["todo list", "checklist", "list of"]
-    },
-    "modal-actionsheet": {
-      "description": "Modal and Actionsheet overlay patterns",
-      "priority": 5,
-      "triggers": {
-        "keywords": ["modal", "actionsheet", "bottom sheet", "overlay", "dialog", "popup", "sheet"],
-        "keywordPatterns": ["\\bmodal\\b", "\\bsheet\\b", "\\boverlay\\b", "\\bdialog\\b"],
-        "pathPatterns": ["**/*Modal.tsx", "**/*Sheet.tsx", "**/*Dialog.tsx", "**/modals/**"],
-        "intentPatterns": [
-          "(?:show|open|display).*(?:modal|sheet|dialog)",
-          "(?:create|add).*(?:modal|sheet|overlay)"
-        ],
-        "contentPatterns": ["Actionsheet", "Modal", "useDisclose"]
-      }
-    },
-    "maestro-e2e": {
-      "description": "Maestro end-to-end testing for React Native",
-      "priority": 6,
-      "triggers": {
-        "keywords": ["e2e", "maestro", "end-to-end", "integration test", "ui test"],
-        "keywordPatterns": ["\\be2e\\b", "\\bmaestro\\b", "end.to.end"],
-        "pathPatterns": [".maestro/**", ".maestro/**/*.yaml", "**/e2e/**"],
-        "intentPatterns": [
-          "(?:write|add|create).*(?:e2e|maestro|integration)",
-          "(?:test).*(?:flow|journey|scenario)"
-        ],
-        "contentPatterns": ["appId:", "- tap", "- assertVisible"]
-      }
-    },
     "react-ui-patterns": {
-      "description": "React patterns, hooks, loading states, error handling",
+      "description": "Next.js App Router patterns, loading states, error handling, Server/Client Components",
       "priority": 6,
       "triggers": {
-        "keywords": ["react", "hook", "useeffect", "usestate", "usememo", "useref", "loading", "suspense"],
-        "keywordPatterns": ["\\buse[A-Z]\\w+\\b", "\\bhook\\b"],
-        "pathPatterns": ["**/hooks/**", "**/use*.ts", "**/use*.tsx"],
+        "keywords": ["react", "hook", "useeffect", "usestate", "usememo", "useref", "loading", "suspense", "server component", "client component"],
+        "keywordPatterns": ["\\buse[A-Z]\\w+\\b", "\\bhook\\b", "\\bsuspense\\b"],
+        "pathPatterns": ["**/hooks/**", "**/use*.ts", "**/use*.tsx", "app/**/loading.tsx", "app/**/error.tsx", "app/**/not-found.tsx"],
         "intentPatterns": [
           "(?:create|write).*(?:hook|custom hook)",
-          "(?:handle).*(?:loading|error|async)"
+          "(?:handle).*(?:loading|error|async)",
+          "(?:server|client).*(?:component)"
         ],
-        "contentPatterns": ["useState", "useEffect", "useCallback", "useMemo"]
+        "contentPatterns": ["useState", "useEffect", "useCallback", "useMemo", "\"use client\""]
       },
       "excludePatterns": ["test", "jest"]
+    },
+    "api-design": {
+      "description": "Next.js Route Handlers, REST API design, and backend architecture",
+      "priority": 7,
+      "triggers": {
+        "keywords": ["api", "endpoint", "route handler", "rest", "middleware", "server action"],
+        "keywordPatterns": ["\\bapi\\b", "\\bendpoint\\b", "\\broute\\b", "\\bmiddleware\\b", "\\bserver action\\b"],
+        "pathPatterns": ["app/api/**", "app/api/**/route.ts", "**/middleware.ts", "**/actions.ts"],
+        "intentPatterns": [
+          "(?:create|add|build).*(?:api|endpoint|route)",
+          "(?:design|architect).*(?:api|backend|server)",
+          "(?:handle).*(?:request|response)"
+        ],
+        "contentPatterns": ["NextRequest", "NextResponse", "export async function (?:GET|POST|PUT|DELETE)", "\"use server\""]
+      },
+      "relatedSkills": ["graphql-schema", "security-audit"]
+    },
+    "security-audit": {
+      "description": "Security review, vulnerability detection, and hardening",
+      "priority": 8,
+      "triggers": {
+        "keywords": ["security", "vulnerability", "xss", "csrf", "injection", "auth", "sanitize", "owasp"],
+        "keywordPatterns": ["\\bsecur(?:e|ity)\\b", "\\bvulnerab\\b", "\\bauth(?:entication|orization)?\\b"],
+        "intentPatterns": [
+          "(?:review|check|audit).*(?:security|vulnerabilit)",
+          "(?:prevent|fix).*(?:xss|injection|csrf)",
+          "(?:add|implement).*(?:auth|security|sanitiz)"
+        ],
+        "contentPatterns": ["sanitize", "escape", "helmet", "cors", "csrf"]
+      },
+      "relatedSkills": ["defense-in-depth", "api-design"]
     },
     "receiving-code-review": {
       "description": "Handle code review feedback with rigor",
@@ -316,7 +290,7 @@
           "(?:add).*(?:validation|guard|check)"
         ]
       },
-      "relatedSkills": ["systematic-debugging"]
+      "relatedSkills": ["systematic-debugging", "security-audit"]
     }
   }
 }

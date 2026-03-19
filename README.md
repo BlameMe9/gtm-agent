@@ -21,9 +21,9 @@ Once you've got Claude Code set up, you can point it at your codebase, have it l
 
 A ton of maintenance and quality work is just... automated. It runs ridiculously smoothly.
 
-**JIRA/Linear Integration?** We connect Claude Code to our ticket system via [MCP servers](.mcp.json). Now Claude can read the ticket, understand the requirements, implement the feature, update the ticket status, and even create new tickets if it finds bugs along the way. The [`/ticket` command](.claude/commands/ticket.md) handles the entire workflow—from reading acceptance criteria to linking the PR back to the ticket.
+**GitHub Issue Integration?** We connect Claude Code to GitHub, Sentry, and other services via [MCP servers](.mcp.json). Now Claude can read the issue, understand the requirements, implement the feature, update the issue status, and even create new issues if it finds bugs along the way. The [`/ticket` command](.claude/commands/ticket.md) handles the entire workflow—from reading acceptance criteria to linking the PR back to the issue.
 
-We even use Claude Code for ticket triage. It reads the ticket, digs into the codebase, and leaves a comment with what it thinks should be done. So when an engineer picks it up, they're basically starting halfway through already.
+We even use Claude Code for issue triage. It reads the issue, digs into the codebase, and leaves a comment with what it thinks should be done. So when an engineer picks it up, they're basically starting halfway through already.
 
 **There is so much low-hanging fruit here that it honestly blows my mind people aren't all over it.**
 
@@ -53,7 +53,7 @@ We even use Claude Code for ticket triage. It reads the ticket, digs into the co
 ```
 your-project/
 ├── CLAUDE.md                      # Project memory (alternative location)
-├── .mcp.json                      # MCP server configuration (JIRA, GitHub, etc.)
+├── .mcp.json                      # MCP server configuration (GitHub, Sentry, etc.)
 ├── .claude/
 │   ├── settings.json              # Hooks, environment, permissions
 │   ├── settings.local.json        # Personal overrides (gitignored)
@@ -111,14 +111,16 @@ Create `CLAUDE.md` in your project root with your project's key information. See
 # Project Name
 
 ## Quick Facts
-- **Stack**: React, TypeScript, Node.js
-- **Test Command**: `npm run test`
+- **Stack**: Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui
+- **Test Command**: `npm test`
 - **Lint Command**: `npm run lint`
 
 ## Key Directories
-- `src/components/` - React components
-- `src/api/` - API layer
-- `tests/` - Test files
+- `app/` - Next.js App Router pages, layouts, route handlers
+- `components/` - React components
+- `components/ui/` - shadcn/ui base components
+- `lib/` - Utilities, helpers, shared logic
+- `__tests__/` - Test files
 
 ## Code Style
 - TypeScript strict mode
@@ -235,7 +237,7 @@ The main configuration file for hooks, environment variables, and permissions.
 
 ### MCP Servers - External Integrations
 
-MCP (Model Context Protocol) servers let Claude Code connect to external tools like JIRA, GitHub, Slack, databases, and more. This is how you enable workflows like "read a ticket, implement it, and update the ticket status."
+MCP (Model Context Protocol) servers let Claude Code connect to external tools like GitHub, Sentry, databases, and more. This is how you enable workflows like "read an issue, implement it, and update the issue status."
 
 **Location:** `.mcp.json` (project root, committed to git for team sharing)
 
@@ -246,11 +248,11 @@ MCP (Model Context Protocol) servers let Claude Code connect to external tools l
 ```
 ┌─────────────────┐     ┌─────────────────┐     ┌─────────────────┐
 │   Claude Code   │────▶│   MCP Server    │────▶│  External API   │
-│                 │◀────│  (local bridge) │◀────│  (JIRA, GitHub) │
+│                 │◀────│  (local bridge) │◀────│ (GitHub, Sentry) │
 └─────────────────┘     └─────────────────┘     └─────────────────┘
 ```
 
-MCP servers run locally and provide Claude with tools to interact with external services. When you configure a JIRA MCP server, Claude gets tools like `jira_get_issue`, `jira_update_issue`, `jira_create_issue`, etc.
+MCP servers run locally and provide Claude with tools to interact with external services. When you configure a GitHub MCP server, Claude gets tools like `github_get_issue`, `github_create_pull_request`, `github_search_repositories`, etc.
 
 #### .mcp.json Format
 
@@ -280,19 +282,17 @@ MCP servers run locally and provide Claude with tools to interact with external 
 | `url` | For http | Remote server URL |
 | `headers` | For http | HTTP headers for authentication |
 
-#### Example: JIRA Integration
+#### Example: GitHub Integration
 
 ```json
 {
   "mcpServers": {
-    "jira": {
+    "github": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@anthropic/mcp-jira"],
+      "args": ["-y", "@anthropic/mcp-github"],
       "env": {
-        "JIRA_HOST": "${JIRA_HOST}",
-        "JIRA_EMAIL": "${JIRA_EMAIL}",
-        "JIRA_API_TOKEN": "${JIRA_API_TOKEN}"
+        "GITHUB_TOKEN": "${GITHUB_TOKEN}"
       }
     }
   }
@@ -300,18 +300,18 @@ MCP servers run locally and provide Claude with tools to interact with external 
 ```
 
 **What this enables:**
-- Read ticket details, acceptance criteria, and comments
-- Update ticket status (To Do → In Progress → In Review)
+- Read issue details, acceptance criteria, and comments
+- Search repositories and code
+- Create and manage pull requests
 - Add comments with progress updates
-- Create new tickets for bugs found during development
-- Link PRs to tickets
+- Create new issues for bugs found during development
 
 **Example workflow with [`/ticket` command](.claude/commands/ticket.md):**
 ```
-You: /ticket PROJ-123
+You: /ticket 123
 
 Claude:
-1. Fetching PROJ-123 from JIRA...
+1. Fetching issue #123 from GitHub...
    "Add user profile avatar upload"
 
 2. Reading acceptance criteria...
@@ -320,43 +320,20 @@ Claude:
    - Show loading state
 
 3. Searching codebase for related files...
-   Found: src/screens/Profile/ProfileScreen.tsx
+   Found: app/profile/page.tsx
 
-4. Creating branch: cw/PROJ-123-avatar-upload
+4. Creating branch: sd/123-avatar-upload
 
 5. [Implements feature...]
 
-6. Updating JIRA status to "In Review"
-   Adding comment: "PR #456 ready for review"
+6. Adding comment to #123: "PR #456 ready for review"
 
-7. Creating PR linked to PROJ-123...
+7. Creating PR linked to #123...
 ```
 
 #### Common MCP Server Configurations
 
-**Issue Tracking:**
-```json
-{
-  "jira": {
-    "type": "stdio",
-    "command": "npx",
-    "args": ["-y", "@anthropic/mcp-jira"],
-    "env": {
-      "JIRA_HOST": "${JIRA_HOST}",
-      "JIRA_EMAIL": "${JIRA_EMAIL}",
-      "JIRA_API_TOKEN": "${JIRA_API_TOKEN}"
-    }
-  },
-  "linear": {
-    "type": "stdio",
-    "command": "npx",
-    "args": ["-y", "@anthropic/mcp-linear"],
-    "env": { "LINEAR_API_KEY": "${LINEAR_API_KEY}" }
-  }
-}
-```
-
-**Code & DevOps:**
+**Code & Issues:**
 ```json
 {
   "github": {
@@ -364,7 +341,13 @@ Claude:
     "command": "npx",
     "args": ["-y", "@anthropic/mcp-github"],
     "env": { "GITHUB_TOKEN": "${GITHUB_TOKEN}" }
-  },
+  }
+}
+```
+
+**Error Monitoring:**
+```json
+{
   "sentry": {
     "type": "stdio",
     "command": "npx",
@@ -372,21 +355,6 @@ Claude:
     "env": {
       "SENTRY_AUTH_TOKEN": "${SENTRY_AUTH_TOKEN}",
       "SENTRY_ORG": "${SENTRY_ORG}"
-    }
-  }
-}
-```
-
-**Communication:**
-```json
-{
-  "slack": {
-    "type": "stdio",
-    "command": "npx",
-    "args": ["-y", "@anthropic/mcp-slack"],
-    "env": {
-      "SLACK_BOT_TOKEN": "${SLACK_BOT_TOKEN}",
-      "SLACK_TEAM_ID": "${SLACK_TEAM_ID}"
     }
   }
 }
@@ -404,6 +372,17 @@ Claude:
 }
 ```
 
+**Persistent Memory:**
+```json
+{
+  "memory": {
+    "type": "stdio",
+    "command": "npx",
+    "args": ["-y", "@anthropic/mcp-memory"]
+  }
+}
+```
+
 #### Environment Variables
 
 MCP configs support variable expansion:
@@ -412,9 +391,10 @@ MCP configs support variable expansion:
 
 Set these in your shell profile or `.env` file (don't commit secrets!):
 ```bash
-export JIRA_HOST="https://yourcompany.atlassian.net"
-export JIRA_EMAIL="you@company.com"
-export JIRA_API_TOKEN="your-api-token"
+export GITHUB_TOKEN="ghp_your-github-token"
+export SENTRY_AUTH_TOKEN="your-sentry-auth-token"
+export SENTRY_ORG="your-sentry-org"
+export DATABASE_URL="postgresql://user:pass@localhost:5432/dbname"
 ```
 
 #### Settings for MCP
@@ -430,7 +410,7 @@ In `settings.json`, you can auto-approve MCP servers:
 Or approve specific servers:
 ```json
 {
-  "enabledMcpjsonServers": ["jira", "github", "slack"]
+  "enabledMcpjsonServers": ["github", "sentry", "postgres", "memory"]
 }
 ```
 
@@ -528,16 +508,16 @@ When you submit a prompt, the `UserPromptSubmit` hook triggers our skill evaluat
 1. **Prompt Analysis** - The engine analyzes your prompt for:
    - **Keywords**: Simple word matching (`test`, `form`, `graphql`, `bug`)
    - **Patterns**: Regex matching (`\btest(?:s|ing)?\b`, `\.stories\.`)
-   - **File Paths**: Extracts mentioned files (`src/components/Button.tsx`)
+   - **File Paths**: Extracts mentioned files (`components/ui/button.tsx`)
    - **Intent**: Detects what you're trying to do (`create.*test`, `fix.*bug`)
 
 2. **Directory Mapping** - File paths are mapped to relevant skills:
    ```json
    {
-     "src/components/core": "core-components",
-     "src/graphql": "graphql-schema",
+     "components/ui": "core-components",
+     "lib/graphql": "graphql-schema",
      ".github/workflows": "github-actions",
-     "src/hooks": "react-ui-patterns"
+     "lib/hooks": "react-ui-patterns"
    }
    ```
 
@@ -556,11 +536,11 @@ When you submit a prompt, the `UserPromptSubmit` hook triggers our skill evaluat
    ```
    SKILL ACTIVATION REQUIRED
 
-   Detected file paths: src/components/UserForm.tsx
+   Detected file paths: components/UserForm.tsx
 
    Matched skills (ranked by relevance):
-   1. formik-patterns (HIGH confidence)
-      Matched: keyword "form", path "src/components/UserForm.tsx"
+   1. form-patterns (HIGH confidence)
+      Matched: keyword "form", path "components/UserForm.tsx"
    2. react-ui-patterns (MEDIUM confidence)
       Matched: directory mapping, keyword "component"
    ```
@@ -583,7 +563,7 @@ Skills are defined in [skill-rules.json](.claude/hooks/skill-rules.json):
         "(?:test|spec).*(?:for|of|the)"
       ]
     },
-    "excludePatterns": ["e2e", "maestro", "end-to-end"]
+    "excludePatterns": ["e2e", "end-to-end"]
   }
 }
 ```
@@ -630,7 +610,7 @@ Skills are markdown documents that teach Claude project-specific patterns and co
 - [react-ui-patterns](.claude/skills/react-ui-patterns/SKILL.md) - Loading states, error handling
 - [graphql-schema](.claude/skills/graphql-schema/SKILL.md) - Queries, mutations, codegen
 - [core-components](.claude/skills/core-components/SKILL.md) - Design system, tokens
-- [formik-patterns](.claude/skills/formik-patterns/SKILL.md) - Form handling, validation
+- [form-patterns](.claude/skills/form-patterns/SKILL.md) - React Hook Form + Zod validation
 
 #### SKILL.md Frontmatter Fields
 
@@ -901,13 +881,13 @@ Commit everything except:
 | [CLAUDE.md](CLAUDE.md) | Example project memory file |
 | [.claude/settings.json](.claude/settings.json) | Full hooks configuration |
 | [.claude/settings.md](.claude/settings.md) | Human-readable hooks documentation |
-| [.mcp.json](.mcp.json) | MCP server configuration (JIRA, GitHub, Slack, etc.) |
+| [.mcp.json](.mcp.json) | MCP server configuration (GitHub, Sentry, Postgres, Memory) |
 | **Agents** | |
 | [.claude/agents/code-reviewer.md](.claude/agents/code-reviewer.md) | Comprehensive code review agent |
 | [.claude/agents/github-workflow.md](.claude/agents/github-workflow.md) | Git workflow agent |
 | **Commands** | |
 | [.claude/commands/onboard.md](.claude/commands/onboard.md) | Deep task exploration |
-| [.claude/commands/ticket.md](.claude/commands/ticket.md) | **JIRA/Linear ticket workflow (read → implement → update)** |
+| [.claude/commands/ticket.md](.claude/commands/ticket.md) | **GitHub issue workflow (read → implement → update)** |
 | [.claude/commands/pr-review.md](.claude/commands/pr-review.md) | PR review workflow |
 | [.claude/commands/pr-summary.md](.claude/commands/pr-summary.md) | Generate PR summary |
 | [.claude/commands/code-quality.md](.claude/commands/code-quality.md) | Quality checks |
@@ -922,7 +902,7 @@ Commit everything except:
 | [.claude/skills/react-ui-patterns/SKILL.md](.claude/skills/react-ui-patterns/SKILL.md) | Loading/error/empty states |
 | [.claude/skills/graphql-schema/SKILL.md](.claude/skills/graphql-schema/SKILL.md) | Queries, mutations, codegen |
 | [.claude/skills/core-components/SKILL.md](.claude/skills/core-components/SKILL.md) | Design system, tokens |
-| [.claude/skills/formik-patterns/SKILL.md](.claude/skills/formik-patterns/SKILL.md) | Form handling, validation |
+| [.claude/skills/form-patterns/SKILL.md](.claude/skills/form-patterns/SKILL.md) | React Hook Form + Zod validation |
 | **GitHub Workflows** | |
 | [.github/workflows/pr-claude-code-review.yml](.github/workflows/pr-claude-code-review.yml) | Auto PR review |
 | [.github/workflows/scheduled-claude-code-docs-sync.yml](.github/workflows/scheduled-claude-code-docs-sync.yml) | Monthly docs sync |

@@ -1,259 +1,281 @@
 ---
 name: testing-patterns
-description: Jest testing patterns, factory functions, mocking strategies, and TDD workflow. Use when writing unit tests, creating test factories, or following TDD red-green-refactor cycle.
+description: Testing patterns with Jest/Vitest, React Testing Library, and TDD workflow. Use when writing unit tests, creating test factories, mocking, or following TDD red-green-refactor cycle.
 ---
 
-# Testing Patterns and Utilities
+# Testing Patterns
 
-## Testing Philosophy
+## TDD Philosophy
 
-**Test-Driven Development (TDD):**
-- Write failing test FIRST
-- Implement minimal code to pass
-- Refactor after green
-- Never write production code without a failing test
+1. **RED**: Write a failing test that describes the behavior you want
+2. **GREEN**: Write the minimum code to make the test pass
+3. **REFACTOR**: Clean up while keeping tests green
 
-**Behavior-Driven Testing:**
-- Test behavior, not implementation
-- Focus on public APIs and business requirements
-- Avoid testing implementation details
-- Use descriptive test names that describe behavior
-
-**Factory Pattern:**
-- Create `getMockX(overrides?: Partial<X>)` functions
-- Provide sensible defaults
-- Allow overriding specific properties
-- Keep tests DRY and maintainable
-
-## Test Utilities
-
-### Custom Render Function
-
-Create a custom render that wraps components with required providers:
-
-```typescript
-// src/utils/testUtils.tsx
-import { render } from '@testing-library/react-native';
-import { ThemeProvider } from './theme';
-
-export const renderWithTheme = (ui: React.ReactElement) => {
-  return render(
-    <ThemeProvider>{ui}</ThemeProvider>
-  );
-};
-```
-
-**Usage:**
-```typescript
-import { renderWithTheme } from 'utils/testUtils';
-import { screen } from '@testing-library/react-native';
-
-it('should render component', () => {
-  renderWithTheme(<MyComponent />);
-  expect(screen.getByText('Hello')).toBeTruthy();
-});
-```
+Test **behavior**, not implementation. Ask: "What should the user see?" not "What state variable changed?"
 
 ## Factory Pattern
 
-### Component Props Factory
+Always create test data with factory functions:
 
-```typescript
-import { ComponentProps } from 'react';
-
-const getMockMyComponentProps = (
-  overrides?: Partial<ComponentProps<typeof MyComponent>>
-) => {
-  return {
-    title: 'Default Title',
-    count: 0,
-    onPress: jest.fn(),
-    isLoading: false,
-    ...overrides,
-  };
-};
-
-// Usage in tests
-it('should render with custom title', () => {
-  const props = getMockMyComponentProps({ title: 'Custom Title' });
-  renderWithTheme(<MyComponent {...props} />);
-  expect(screen.getByText('Custom Title')).toBeTruthy();
-});
-```
-
-### Data Factory
-
-```typescript
+```tsx
 interface User {
-  id: string;
-  name: string;
-  email: string;
-  role: 'admin' | 'user';
+  id: string
+  name: string
+  email: string
+  role: "admin" | "user"
 }
 
-const getMockUser = (overrides?: Partial<User>): User => {
+function getMockUser(overrides?: Partial<User>): User {
   return {
-    id: '123',
-    name: 'John Doe',
-    email: 'john@example.com',
-    role: 'user',
+    id: "user-1",
+    name: "Test User",
+    email: "test@example.com",
+    role: "user",
     ...overrides,
-  };
-};
+  }
+}
 
 // Usage
-it('should display admin badge for admin users', () => {
-  const user = getMockUser({ role: 'admin' });
-  renderWithTheme(<UserCard user={user} />);
-  expect(screen.getByText('Admin')).toBeTruthy();
-});
+const admin = getMockUser({ role: "admin" })
+const customUser = getMockUser({ name: "Alice", email: "alice@example.com" })
 ```
 
-## Mocking Patterns
+## Custom Render with Providers
 
-### Mocking Modules
+```tsx
+// __tests__/utils/test-utils.tsx
+import { render, RenderOptions } from "@testing-library/react"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
-```typescript
-// Mock entire module
-jest.mock('utils/analytics');
+function AllProviders({ children }: { children: React.ReactNode }) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  })
+  return (
+    <QueryClientProvider client={queryClient}>
+      {children}
+    </QueryClientProvider>
+  )
+}
 
-// Mock with factory function
-jest.mock('utils/analytics', () => ({
-  Analytics: {
-    logEvent: jest.fn(),
-  },
-}));
+export function renderWithProviders(
+  ui: React.ReactElement,
+  options?: Omit<RenderOptions, "wrapper">
+) {
+  return render(ui, { wrapper: AllProviders, ...options })
+}
 
-// Access mock in test
-const mockLogEvent = jest.requireMock('utils/analytics').Analytics.logEvent;
-```
-
-### Mocking GraphQL Hooks
-
-```typescript
-jest.mock('./GetItems.generated', () => ({
-  useGetItemsQuery: jest.fn(),
-}));
-
-const mockUseGetItemsQuery = jest.requireMock(
-  './GetItems.generated'
-).useGetItemsQuery as jest.Mock;
-
-// In test
-mockUseGetItemsQuery.mockReturnValue({
-  data: { items: [] },
-  loading: false,
-  error: undefined,
-});
+export { screen, waitFor, within } from "@testing-library/react"
+export { default as userEvent } from "@testing-library/user-event"
 ```
 
 ## Test Structure
 
-```typescript
-describe('ComponentName', () => {
+```tsx
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { LoginForm } from "@/components/login-form"
+
+describe("LoginForm", () => {
+  const mockOnSubmit = jest.fn()
+
   beforeEach(() => {
-    jest.clearAllMocks();
-  });
+    jest.clearAllMocks()
+  })
 
-  describe('Rendering', () => {
-    it('should render component with default props', () => {});
-    it('should render loading state when loading', () => {});
-  });
+  it("should show validation error for invalid email", async () => {
+    const user = userEvent.setup()
+    render(<LoginForm onSubmit={mockOnSubmit} />)
 
-  describe('User interactions', () => {
-    it('should call onPress when button is clicked', async () => {});
-  });
+    await user.type(screen.getByLabelText(/email/i), "invalid")
+    await user.click(screen.getByRole("button", { name: /login/i }))
 
-  describe('Edge cases', () => {
-    it('should handle empty data gracefully', () => {});
-  });
-});
+    expect(await screen.findByText(/invalid email/i)).toBeInTheDocument()
+    expect(mockOnSubmit).not.toHaveBeenCalled()
+  })
+
+  it("should submit form with valid data", async () => {
+    const user = userEvent.setup()
+    render(<LoginForm onSubmit={mockOnSubmit} />)
+
+    await user.type(screen.getByLabelText(/email/i), "user@example.com")
+    await user.type(screen.getByLabelText(/password/i), "password123")
+    await user.click(screen.getByRole("button", { name: /login/i }))
+
+    await waitFor(() => {
+      expect(mockOnSubmit).toHaveBeenCalledWith({
+        email: "user@example.com",
+        password: "password123",
+      })
+    })
+  })
+
+  it("should disable button during submission", async () => {
+    mockOnSubmit.mockImplementation(() => new Promise(() => {})) // Never resolves
+    const user = userEvent.setup()
+    render(<LoginForm onSubmit={mockOnSubmit} />)
+
+    await user.type(screen.getByLabelText(/email/i), "user@example.com")
+    await user.type(screen.getByLabelText(/password/i), "password123")
+    await user.click(screen.getByRole("button", { name: /login/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole("button")).toBeDisabled()
+    })
+  })
+})
 ```
 
 ## Query Patterns
 
-```typescript
-// Element must exist
-expect(screen.getByText('Hello')).toBeTruthy();
+| Query | Use When | Fails If |
+|-------|----------|----------|
+| `getByRole` | Preferred for buttons, inputs, headings | Not found |
+| `getByLabelText` | Form fields with labels | Not found |
+| `getByText` | Static text content | Not found |
+| `getByPlaceholderText` | Inputs (fallback) | Not found |
+| `queryByText` | Assert something is NOT present | Never fails |
+| `findByText` | Waiting for async appearance | Timeout |
 
-// Element should not exist
-expect(screen.queryByText('Goodbye')).toBeNull();
-
-// Element appears asynchronously
-await waitFor(() => {
-  expect(screen.findByText('Loaded')).toBeTruthy();
-});
-```
+Priority: `getByRole` > `getByLabelText` > `getByText` > `getByPlaceholderText` > `getByTestId`
 
 ## User Interaction Patterns
 
-```typescript
-import { fireEvent, screen } from '@testing-library/react-native';
+Always use `userEvent` (not `fireEvent`):
 
-it('should submit form on button click', async () => {
-  const onSubmit = jest.fn();
-  renderWithTheme(<LoginForm onSubmit={onSubmit} />);
+```tsx
+const user = userEvent.setup()
 
-  fireEvent.changeText(screen.getByLabelText('Email'), 'user@example.com');
-  fireEvent.changeText(screen.getByLabelText('Password'), 'password123');
-  fireEvent.press(screen.getByTestId('login-button'));
-
-  await waitFor(() => {
-    expect(onSubmit).toHaveBeenCalled();
-  });
-});
+await user.type(input, "hello")                    // Type text
+await user.click(button)                            // Click element
+await user.clear(input)                             // Clear field
+await user.selectOptions(select, "option1")         // Select option
+await user.tab()                                    // Tab focus
+await user.keyboard("{Enter}")                      // Press key
+await user.dblClick(element)                        // Double click
 ```
 
-## Anti-Patterns to Avoid
+## Mocking Patterns
 
-### Testing Mock Behavior Instead of Real Behavior
+### Module Mocks
 
-```typescript
-// Bad - testing the mock
-expect(mockFetchData).toHaveBeenCalled();
+```tsx
+// Mock a module
+jest.mock("@/lib/api", () => ({
+  fetchUsers: jest.fn(),
+}))
 
-// Good - testing actual behavior
-expect(screen.getByText('John Doe')).toBeTruthy();
+import { fetchUsers } from "@/lib/api"
+const mockFetchUsers = fetchUsers as jest.MockedFunction<typeof fetchUsers>
+
+// In test
+mockFetchUsers.mockResolvedValue([getMockUser()])
 ```
 
-### Not Using Factories
+### Next.js Router
 
-```typescript
-// Bad - duplicated, inconsistent test data
-it('test 1', () => {
-  const user = { id: '1', name: 'John', email: 'john@test.com', role: 'user' };
-});
-it('test 2', () => {
-  const user = { id: '2', name: 'Jane', email: 'jane@test.com' }; // Missing role!
-});
-
-// Good - reusable factory
-const user = getMockUser({ name: 'Custom Name' });
+```tsx
+jest.mock("next/navigation", () => ({
+  useRouter: () => ({
+    push: jest.fn(),
+    back: jest.fn(),
+    replace: jest.fn(),
+    refresh: jest.fn(),
+  }),
+  usePathname: () => "/dashboard",
+  useSearchParams: () => new URLSearchParams(),
+}))
 ```
 
-## Best Practices
+### GraphQL Hooks
 
-1. **Always use factory functions** for props and data
-2. **Test behavior, not implementation**
-3. **Use descriptive test names**
-4. **Organize with describe blocks**
-5. **Clear mocks between tests**
-6. **Keep tests focused** - one behavior per test
+```tsx
+jest.mock("@/lib/graphql/use-get-users", () => ({
+  useGetUsers: jest.fn(),
+}))
+
+import { useGetUsers } from "@/lib/graphql/use-get-users"
+const mockUseGetUsers = useGetUsers as jest.MockedFunction<typeof useGetUsers>
+
+// Loading state
+mockUseGetUsers.mockReturnValue({ data: undefined, loading: true, error: undefined })
+
+// Success state
+mockUseGetUsers.mockReturnValue({ data: { users: [getMockUser()] }, loading: false, error: undefined })
+
+// Error state
+mockUseGetUsers.mockReturnValue({ data: undefined, loading: false, error: new Error("Failed") })
+```
+
+## Testing Server Actions
+
+```tsx
+import { createItem } from "@/app/actions"
+
+describe("createItem", () => {
+  it("should validate input and return error for empty name", async () => {
+    const formData = new FormData()
+    formData.set("name", "")
+
+    const result = await createItem(formData)
+    expect(result.error).toBeDefined()
+  })
+
+  it("should create item with valid data", async () => {
+    const formData = new FormData()
+    formData.set("name", "Test Item")
+    formData.set("description", "A test item")
+
+    const result = await createItem(formData)
+    expect(result.success).toBe(true)
+  })
+})
+```
+
+## Anti-Patterns
+
+```tsx
+// WRONG: Using React Native testing library
+import { render } from '@testing-library/react-native'
+
+// CORRECT: Web React Testing Library
+import { render, screen } from '@testing-library/react'
+
+// WRONG: Using fireEvent directly
+fireEvent.change(input, { target: { value: 'text' } })
+fireEvent.click(button)
+
+// CORRECT: Using userEvent
+const user = userEvent.setup()
+await user.type(input, 'text')
+await user.click(button)
+
+// WRONG: Testing implementation details
+expect(component.state.isOpen).toBe(true)
+
+// CORRECT: Testing behavior
+expect(screen.getByRole('dialog')).toBeInTheDocument()
+
+// WRONG: Not awaiting async operations
+user.click(button)
+expect(screen.getByText('Success'))
+
+// CORRECT: Await and use findBy/waitFor
+await user.click(button)
+expect(await screen.findByText('Success')).toBeInTheDocument()
+```
 
 ## Running Tests
 
 ```bash
-# Run all tests
-npm test
-
-# Run with coverage
-npm run test:coverage
-
-# Run specific file
-npm test ComponentName.test.tsx
+npm test                                              # Run all tests
+npm test -- --watch                                   # Watch mode
+npm test -- --findRelatedTests path/to/file.tsx       # Related tests only
+npm test -- --coverage                                # With coverage
 ```
 
 ## Integration with Other Skills
 
-- **react-ui-patterns**: Test all UI states (loading, error, empty, success)
-- **systematic-debugging**: Write test that reproduces bug before fixing
+- **form-patterns**: Test form validation, submission, and field interactions
+- **react-ui-patterns**: Test loading/error/empty states
+- **graphql-schema**: Mock GraphQL hooks for different states

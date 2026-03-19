@@ -1,6 +1,6 @@
 ---
 name: graphql-schema
-description: GraphQL queries, mutations, and code generation patterns. Use when creating GraphQL operations, working with Apollo Client, or generating types.
+description: GraphQL queries, mutations, and code generation patterns for Next.js. Use when creating GraphQL operations, working with Apollo Client, or generating types.
 ---
 
 # GraphQL Schema Patterns
@@ -15,13 +15,12 @@ description: GraphQL queries, mutations, and code generation patterns. Use when 
 ## File Structure
 
 ```
-src/
 ├── components/
 │   └── ItemList/
 │       ├── ItemList.tsx
 │       ├── GetItems.gql           # Query definition
 │       └── GetItems.generated.ts  # Auto-generated (don't edit)
-└── graphql/
+└── lib/graphql/
     └── mutations/
         └── CreateItem.gql         # Shared mutations
 ```
@@ -31,7 +30,7 @@ src/
 ### Step 1: Create .gql file
 
 ```graphql
-# src/components/ItemList/GetItems.gql
+# components/ItemList/GetItems.gql
 query GetItems($limit: Int, $offset: Int) {
   items(limit: $limit, offset: $offset) {
     id
@@ -71,7 +70,7 @@ const ItemList = () => {
 ### Step 1: Create .gql file
 
 ```graphql
-# src/graphql/mutations/CreateItem.gql
+# lib/graphql/mutations/CreateItem.gql
 mutation CreateItem($input: CreateItemInput!) {
   createItem(input: $input) {
     id
@@ -90,19 +89,24 @@ npm run gql:typegen
 ### Step 3: Use with REQUIRED error handling
 
 ```typescript
-import { useCreateItemMutation } from 'graphql/mutations/CreateItem.generated';
+import { useCreateItemMutation } from '@/lib/graphql/mutations/CreateItem.generated';
+import { useRouter } from 'next/navigation';
+import { toast } from 'sonner';
+import { Button } from '@/components/ui/button';
+import { Loader2 } from 'lucide-react';
 
 const CreateItemForm = () => {
+  const router = useRouter();
   const [createItem, { loading }] = useCreateItemMutation({
     // Success handling
     onCompleted: (data) => {
-      toast.success({ title: 'Item created' });
-      navigation.goBack();
+      toast.success('Item created successfully');
+      router.push('/items');
     },
     // ERROR HANDLING IS REQUIRED
     onError: (error) => {
       console.error('createItem failed:', error);
-      toast.error({ title: 'Failed to create item' });
+      toast.error('Failed to create item');
     },
     // Cache update
     update: (cache, { data }) => {
@@ -118,11 +122,11 @@ const CreateItemForm = () => {
 
   return (
     <Button
-      onPress={() => createItem({ variables: { input: formValues } })}
-      isDisabled={!isValid || loading}
-      isLoading={loading}
+      onClick={() => createItem({ variables: { input: formValues } })}
+      disabled={!isValid || loading}
     >
-      Create
+      {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+      {loading ? 'Creating...' : 'Create'}
     </Button>
   );
 };
@@ -138,23 +142,27 @@ const CreateItemForm = () => {
 4. **Show success feedback** - User knows it worked
 
 ```typescript
+import { Button } from '@/components/ui/button';
+import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+
 // CORRECT - Complete mutation pattern
 const [submit, { loading }] = useSubmitMutation({
   onError: (error) => {
     console.error('submit failed:', error);
-    toast.error({ title: 'Save failed' });
+    toast.error('Save failed');
   },
   onCompleted: () => {
-    toast.success({ title: 'Saved' });
+    toast.success('Saved');
   },
 });
 
 <Button
-  onPress={handleSubmit}
-  isDisabled={!isValid || loading}
-  isLoading={loading}
+  onClick={handleSubmit}
+  disabled={!isValid || loading}
 >
-  Submit
+  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+  {loading ? 'Submitting...' : 'Submit'}
 </Button>
 ```
 
@@ -205,7 +213,7 @@ const [toggleFavorite] = useToggleFavoriteMutation({
   onError: (error) => {
     // Rollback happens automatically
     console.error('toggleFavorite failed:', error);
-    toast.error({ title: 'Failed to update' });
+    toast.error('Failed to update');
   },
 });
 ```
@@ -222,7 +230,7 @@ const [toggleFavorite] = useToggleFavoriteMutation({
 For reusable field selections:
 
 ```graphql
-# src/graphql/fragments/ItemFields.gql
+# lib/graphql/fragments/ItemFields.gql
 fragment ItemFields on Item {
   id
   name
@@ -245,6 +253,10 @@ query GetItems {
 ## Anti-Patterns
 
 ```typescript
+import { Button } from '@/components/ui/button';
+import { Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
+
 // WRONG - Inline gql
 const GET_ITEMS = gql`
   query GetItems { items { id } }
@@ -261,17 +273,18 @@ const [mutate] = useMutation(MUTATION);
 const [mutate] = useMutation(MUTATION, {
   onError: (error) => {
     console.error('mutation failed:', error);
-    toast.error({ title: 'Operation failed' });
+    toast.error('Operation failed');
   },
 });
 
 
 // WRONG - Button not disabled during mutation
-<Button onPress={submit}>Submit</Button>
+<Button onClick={submit}>Submit</Button>
 
 // CORRECT - Disabled and loading
-<Button onPress={submit} isDisabled={loading} isLoading={loading}>
-  Submit
+<Button onClick={submit} disabled={loading}>
+  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+  {loading ? 'Submitting...' : 'Submit'}
 </Button>
 ```
 
@@ -289,4 +302,4 @@ npm run sync-types
 
 - **react-ui-patterns**: Loading/error/empty states for queries
 - **testing-patterns**: Mock generated hooks in tests
-- **formik-patterns**: Mutation submission patterns
+- **form-patterns**: Mutation submission patterns

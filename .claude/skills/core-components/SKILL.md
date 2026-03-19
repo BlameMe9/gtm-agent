@@ -1,264 +1,275 @@
 ---
 name: core-components
-description: Core component library and design system patterns. Use when building UI, using design tokens, or working with the component library.
+description: shadcn/ui component library and Tailwind CSS design system patterns. Use when building UI, using design tokens, styling components, or working with the component library.
 ---
 
-# Core Components
+# Core Components & Design System
 
-## Design System Overview
+## Core Rule
 
-Use components from your core library instead of raw platform components. This ensures consistent styling and behavior.
+NEVER hard-code color values or pixel sizes. Always use Tailwind theme classes and CSS variables.
 
 ## Design Tokens
 
-**NEVER hard-code values. Always use design tokens.**
+### Colors (CSS Variables from shadcn/ui theme)
 
-### Spacing Tokens
+| CSS Variable | Tailwind Class | Use For |
+|---|---|---|
+| `--background` | `bg-background` | Page backgrounds |
+| `--foreground` | `text-foreground` | Primary text |
+| `--muted` | `bg-muted` | Subtle backgrounds |
+| `--muted-foreground` | `text-muted-foreground` | Secondary text |
+| `--primary` | `bg-primary` / `text-primary` | Brand/accent |
+| `--primary-foreground` | `text-primary-foreground` | Text on primary |
+| `--destructive` | `bg-destructive` | Error/danger |
+| `--border` | `border-border` | Borders |
+| `--ring` | `ring-ring` | Focus rings |
+| `--card` | `bg-card` | Card backgrounds |
+| `--accent` | `bg-accent` | Hover/selected |
 
-```tsx
-// CORRECT - Use tokens
-<Box padding="$4" marginBottom="$2" />
+### Spacing (Tailwind Scale)
 
-// WRONG - Hard-coded values
-<Box padding={16} marginBottom={8} />
-```
+| Class | Size | Use For |
+|---|---|---|
+| `p-1` / `gap-1` | 4px | Tight spacing |
+| `p-2` / `gap-2` | 8px | Compact spacing |
+| `p-3` / `gap-3` | 12px | Default inner spacing |
+| `p-4` / `gap-4` | 16px | Standard spacing |
+| `p-6` / `gap-6` | 24px | Section spacing |
+| `p-8` / `gap-8` | 32px | Large spacing |
 
-| Token | Value |
-|-------|-------|
-| `$1` | 4px |
-| `$2` | 8px |
-| `$3` | 12px |
-| `$4` | 16px |
-| `$6` | 24px |
-| `$8` | 32px |
+### Typography (Tailwind Scale)
 
-### Color Tokens
+| Class | Size | Use For |
+|---|---|---|
+| `text-xs` | 12px | Captions, labels |
+| `text-sm` | 14px | Secondary text |
+| `text-base` | 16px | Body text |
+| `text-lg` | 18px | Subheadings |
+| `text-xl` | 20px | Section headings |
+| `text-2xl` | 24px | Page headings |
 
-```tsx
-// CORRECT - Semantic tokens
-<Text color="$textPrimary" />
-<Box backgroundColor="$backgroundSecondary" />
+## `cn()` Utility
 
-// WRONG - Hard-coded colors
-<Text color="#333333" />
-<Box backgroundColor="rgb(245, 245, 245)" />
-```
-
-| Semantic Token | Use For |
-|----------------|---------|
-| `$textPrimary` | Main text |
-| `$textSecondary` | Supporting text |
-| `$textTertiary` | Disabled/hint text |
-| `$primary500` | Brand/accent color |
-| `$statusError` | Error states |
-| `$statusSuccess` | Success states |
-
-### Typography Tokens
+The critical helper for conditional classes:
 
 ```tsx
-<Text fontSize="$lg" fontWeight="$semibold" />
-```
+import { cn } from "@/lib/utils"
 
-| Token | Size |
-|-------|------|
-| `$xs` | 12px |
-| `$sm` | 14px |
-| `$md` | 16px |
-| `$lg` | 18px |
-| `$xl` | 20px |
-| `$2xl` | 24px |
+<div className={cn(
+  "p-4 rounded-lg border",
+  isActive && "bg-primary text-primary-foreground",
+  isDisabled && "opacity-50 pointer-events-none"
+)} />
+```
 
 ## Core Components
 
-### Box
-
-Base layout component with token support:
-
-```tsx
-<Box
-  padding="$4"
-  backgroundColor="$backgroundPrimary"
-  borderRadius="$lg"
->
-  {children}
-</Box>
-```
-
-### HStack / VStack
-
-Horizontal and vertical flex layouts:
-
-```tsx
-<HStack gap="$3" alignItems="center">
-  <Icon name="user" />
-  <Text>Username</Text>
-</HStack>
-
-<VStack gap="$4" padding="$4">
-  <Heading>Title</Heading>
-  <Text>Content</Text>
-</VStack>
-```
-
-### Text
-
-Typography with token support:
-
-```tsx
-<Text
-  fontSize="$lg"
-  fontWeight="$semibold"
-  color="$textPrimary"
->
-  Hello World
-</Text>
-```
-
 ### Button
 
-Interactive button with variants:
-
 ```tsx
-<Button
-  onPress={handlePress}
-  variant="solid"
-  size="md"
-  isLoading={loading}
-  isDisabled={disabled}
->
-  Click Me
+import { Button } from "@/components/ui/button"
+
+// Variants: default, destructive, outline, secondary, ghost, link
+<Button variant="default">Primary</Button>
+<Button variant="destructive">Delete</Button>
+<Button variant="outline">Cancel</Button>
+<Button variant="ghost">Subtle</Button>
+<Button variant="link">Link</Button>
+
+// Sizes: default, sm, lg, icon
+<Button size="sm">Small</Button>
+<Button size="icon"><Trash className="h-4 w-4" /></Button>
+
+// As link (using asChild)
+<Button asChild>
+  <Link href="/dashboard">Go to Dashboard</Link>
 </Button>
-```
 
-| Variant | Use For |
-|---------|---------|
-| `solid` | Primary actions |
-| `outline` | Secondary actions |
-| `ghost` | Tertiary/subtle actions |
-| `link` | Inline actions |
-
-### Input
-
-Form input with validation:
-
-```tsx
-<Input
-  value={value}
-  onChangeText={setValue}
-  placeholder="Enter text"
-  error={touched ? errors.field : undefined}
-  label="Field Name"
-/>
+// Loading state
+import { Loader2 } from "lucide-react"
+<Button disabled={loading}>
+  {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+  {loading ? "Saving..." : "Save"}
+</Button>
 ```
 
 ### Card
 
-Content container:
+```tsx
+import {
+  Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter
+} from "@/components/ui/card"
+
+<Card>
+  <CardHeader>
+    <CardTitle>Card Title</CardTitle>
+    <CardDescription>Card description text</CardDescription>
+  </CardHeader>
+  <CardContent>
+    <p>Card content here</p>
+  </CardContent>
+  <CardFooter className="flex justify-end gap-2">
+    <Button variant="outline">Cancel</Button>
+    <Button>Save</Button>
+  </CardFooter>
+</Card>
+```
+
+### Dialog
 
 ```tsx
-<Card padding="$4" gap="$3">
-  <CardHeader>
-    <Heading size="sm">Card Title</Heading>
-  </CardHeader>
-  <CardBody>
-    <Text>Card content</Text>
-  </CardBody>
-</Card>
+import {
+  Dialog, DialogTrigger, DialogContent, DialogHeader,
+  DialogTitle, DialogDescription, DialogFooter
+} from "@/components/ui/dialog"
+
+<Dialog>
+  <DialogTrigger asChild>
+    <Button variant="outline">Edit Profile</Button>
+  </DialogTrigger>
+  <DialogContent className="sm:max-w-md">
+    <DialogHeader>
+      <DialogTitle>Edit Profile</DialogTitle>
+      <DialogDescription>Update your profile information.</DialogDescription>
+    </DialogHeader>
+    <div className="flex flex-col gap-4 py-4">
+      {/* Form fields */}
+    </div>
+    <DialogFooter>
+      <Button type="submit">Save Changes</Button>
+    </DialogFooter>
+  </DialogContent>
+</Dialog>
+```
+
+### Input
+
+```tsx
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+
+<div className="flex flex-col gap-2">
+  <Label htmlFor="email">Email</Label>
+  <Input id="email" type="email" placeholder="you@example.com" />
+</div>
+```
+
+### Badge
+
+```tsx
+import { Badge } from "@/components/ui/badge"
+
+// Variants: default, secondary, destructive, outline
+<Badge>Active</Badge>
+<Badge variant="secondary">Draft</Badge>
+<Badge variant="destructive">Error</Badge>
+<Badge variant="outline">Pending</Badge>
+```
+
+### Skeleton (Loading Placeholder)
+
+```tsx
+import { Skeleton } from "@/components/ui/skeleton"
+
+<div className="flex flex-col gap-3">
+  <Skeleton className="h-8 w-48" />
+  <Skeleton className="h-4 w-full" />
+  <Skeleton className="h-4 w-3/4" />
+</div>
 ```
 
 ## Layout Patterns
 
-### Screen Layout
+### Vertical Stack (replaces VStack)
 
 ```tsx
-const MyScreen = () => (
-  <Screen>
-    <ScreenHeader title="Page Title" />
-    <ScreenContent padding="$4">
-      {/* Content */}
-    </ScreenContent>
-  </Screen>
-);
+<div className="flex flex-col gap-4">
+  <p>Item 1</p>
+  <p>Item 2</p>
+</div>
 ```
 
-### Form Layout
+### Horizontal Stack (replaces HStack)
 
 ```tsx
-<VStack gap="$4" padding="$4">
-  <Input label="Name" {...nameProps} />
-  <Input label="Email" {...emailProps} />
-  <Button isLoading={loading}>Submit</Button>
-</VStack>
+<div className="flex items-center gap-3">
+  <Avatar />
+  <span>Username</span>
+</div>
 ```
 
-### List Item Layout
+### Page Layout with App Router
 
 ```tsx
-<HStack
-  padding="$4"
-  gap="$3"
-  alignItems="center"
-  borderBottomWidth={1}
-  borderColor="$borderLight"
->
-  <Avatar source={{ uri: imageUrl }} size="md" />
-  <VStack flex={1}>
-    <Text fontWeight="$semibold">{title}</Text>
-    <Text color="$textSecondary" fontSize="$sm">{subtitle}</Text>
-  </VStack>
-  <Icon name="chevron-right" color="$textTertiary" />
-</HStack>
+// app/dashboard/layout.tsx
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-screen">
+      <aside className="w-64 border-r border-border p-4">
+        {/* Sidebar navigation */}
+      </aside>
+      <main className="flex-1 p-6">{children}</main>
+    </div>
+  )
+}
+```
+
+### Responsive Grid
+
+```tsx
+<div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+  {items.map(item => <ItemCard key={item.id} item={item} />)}
+</div>
+```
+
+### Centered Content
+
+```tsx
+<div className="flex min-h-screen items-center justify-center">
+  <Card className="w-full max-w-md">...</Card>
+</div>
+```
+
+## Adding New Components
+
+```bash
+npx shadcn@latest add button       # Add a specific component
+npx shadcn@latest add dialog       # Components install to components/ui/
+npx shadcn@latest diff             # Check for upstream updates
 ```
 
 ## Anti-Patterns
 
 ```tsx
-// WRONG - Hard-coded values
-<View style={{ padding: 16, backgroundColor: '#fff' }}>
+// WRONG: Inline styles with hard-coded values
+<div style={{ padding: 16, color: '#333', backgroundColor: '#f5f5f5' }}>
 
-// CORRECT - Design tokens
-<Box padding="$4" backgroundColor="$backgroundPrimary">
+// CORRECT: Tailwind utility classes
+<div className="p-4 text-foreground bg-muted">
 
-
-// WRONG - Raw platform components
+// WRONG: Importing React Native components
 import { View, Text } from 'react-native';
 
-// CORRECT - Core components
-import { Box, Text } from 'components/core';
+// CORRECT: Standard HTML + Tailwind
+<div className="p-4"><p className="text-sm text-muted-foreground">Hello</p></div>
 
+// WRONG: Building custom button from scratch
+<button className="px-4 py-2 bg-blue-500 text-white rounded">Click</button>
 
-// WRONG - Inline styles
-<Text style={{ fontSize: 18, fontWeight: '600' }}>
+// CORRECT: Using shadcn/ui Button
+import { Button } from "@/components/ui/button"
+<Button>Click</Button>
 
-// CORRECT - Token props
-<Text fontSize="$lg" fontWeight="$semibold">
-```
+// WRONG: Token-prop system (Box, HStack, VStack)
+<Box padding="$4"><HStack gap="$3">...</HStack></Box>
 
-## Component Props Pattern
-
-When creating components, use token-based props:
-
-```tsx
-interface CardProps {
-  padding?: '$2' | '$4' | '$6';
-  variant?: 'elevated' | 'outlined' | 'filled';
-  children: React.ReactNode;
-}
-
-const Card = ({ padding = '$4', variant = 'elevated', children }: CardProps) => (
-  <Box
-    padding={padding}
-    backgroundColor="$backgroundPrimary"
-    borderRadius="$lg"
-    {...variantStyles[variant]}
-  >
-    {children}
-  </Box>
-);
+// CORRECT: Tailwind flex utilities
+<div className="p-4"><div className="flex items-center gap-3">...</div></div>
 ```
 
 ## Integration with Other Skills
 
-- **react-ui-patterns**: Use core components for UI states
-- **testing-patterns**: Mock core components in tests
-- **storybook**: Document component variants
+- **form-patterns**: Use shadcn/ui Form, Input, Select, Checkbox, Switch components
+- **react-ui-patterns**: Loading states with Skeleton, error states with Alert, empty states with Card
+- **testing-patterns**: Test components using accessible queries (getByRole, getByLabelText)

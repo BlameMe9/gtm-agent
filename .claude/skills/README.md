@@ -7,32 +7,32 @@ This directory contains project-specific skills that provide Claude with domain 
 ### Code Quality & Patterns
 | Skill | Description |
 |-------|-------------|
-| [testing-patterns](./testing-patterns/SKILL.md) | Jest testing, factory functions, mocking strategies, TDD workflow |
+| [testing-patterns](./testing-patterns/SKILL.md) | Jest/Vitest testing, React Testing Library, factory functions, TDD workflow |
 | [systematic-debugging](./systematic-debugging/SKILL.md) | Four-phase debugging methodology, root cause analysis |
 
 ### React & UI
 | Skill | Description |
 |-------|-------------|
-| [react-ui-patterns](./react-ui-patterns/SKILL.md) | React patterns, loading states, error handling, GraphQL hooks |
-| [core-components](./core-components/SKILL.md) | Design system components, tokens, component library |
-| [formik-patterns](./formik-patterns/SKILL.md) | Form handling, validation, submission patterns |
+| [react-ui-patterns](./react-ui-patterns/SKILL.md) | Next.js App Router patterns, loading/error states, Server/Client Components |
+| [core-components](./core-components/SKILL.md) | shadcn/ui components, Tailwind CSS design tokens, layout patterns |
+| [form-patterns](./form-patterns/SKILL.md) | React Hook Form + Zod validation + shadcn/ui form components |
 
 ### Data & API
 | Skill | Description |
 |-------|-------------|
-| [graphql-schema](./graphql-schema/SKILL.md) | GraphQL queries, mutations, code generation |
+| [graphql-schema](./graphql-schema/SKILL.md) | GraphQL queries, mutations, Apollo Client, code generation |
 
 ## Skill Combinations for Common Tasks
 
 ### Building a New Feature
-1. **react-ui-patterns** - Loading/error/empty states
-2. **graphql-schema** - Create queries/mutations
-3. **core-components** - UI implementation
+1. **react-ui-patterns** - Loading/error/empty states, Server/Client Components
+2. **graphql-schema** - Create queries/mutations (if using GraphQL)
+3. **core-components** - shadcn/ui component usage and Tailwind patterns
 4. **testing-patterns** - Write tests (TDD)
 
 ### Building a Form
-1. **formik-patterns** - Form structure and validation
-2. **graphql-schema** - Mutation for submission
+1. **form-patterns** - React Hook Form + Zod + shadcn/ui Form
+2. **graphql-schema** - Mutation for submission (if using GraphQL)
 3. **react-ui-patterns** - Loading/error handling
 
 ### Debugging an Issue

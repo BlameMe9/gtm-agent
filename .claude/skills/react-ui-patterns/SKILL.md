@@ -1,133 +1,239 @@
 ---
 name: react-ui-patterns
-description: Modern React UI patterns for loading states, error handling, and data fetching. Use when building UI components, handling async data, or managing UI states.
+description: Next.js React patterns for loading states, error handling, data fetching, and Server/Client Components. Use when building UI components, handling async data, or managing UI states in Next.js App Router.
 ---
 
-# React UI Patterns
+# React UI Patterns (Next.js App Router + shadcn/ui + Tailwind CSS)
 
 ## Core Principles
 
-1. **Never show stale UI** - Loading spinners only when actually loading
+1. **Never show stale UI** - Loading indicators only when actually loading
 2. **Always surface errors** - Users must know when something fails
-3. **Optimistic updates** - Make the UI feel instant
-4. **Progressive disclosure** - Show content as it becomes available
+3. **Server Components by default** - Only add "use client" when necessary
+4. **Progressive disclosure** - Stream content as it becomes available
 5. **Graceful degradation** - Partial data is better than no data
 
-## Loading State Patterns
+## Server vs Client Components
 
-### The Golden Rule
+### Decision Tree
 
-**Show loading indicator ONLY when there's no data to display.**
-
-```typescript
-// CORRECT - Only show loading when no data exists
-const { data, loading, error } = useGetItemsQuery();
-
-if (error) return <ErrorState error={error} onRetry={refetch} />;
-if (loading && !data) return <LoadingState />;
-if (!data?.items.length) return <EmptyState />;
-
-return <ItemList items={data.items} />;
+```
+Does the component need:
+- onClick, onChange, onSubmit handlers? --> "use client"
+- useState, useEffect, useRef?         --> "use client"
+- Browser APIs (window, localStorage)? --> "use client"
+- None of the above?                   --> Server Component (default, no directive)
 ```
 
-```typescript
-// WRONG - Shows spinner even when we have cached data
-if (loading) return <LoadingState />; // Flashes on refetch!
+Server Components can directly `await` data. Client Components cannot.
+Keep Client Components as leaf nodes. Push "use client" as far down the tree as possible.
+
+## Next.js App Router Loading/Error Patterns
+
+### File-Based Conventions
+
 ```
+app/
+├── dashboard/
+│   ├── page.tsx          # Server Component (default)
+│   ├── loading.tsx       # Automatic loading UI (Suspense boundary)
+│   ├── error.tsx         # Automatic error UI (Error boundary)
+│   └── not-found.tsx     # 404 UI
+```
+
+### loading.tsx - Automatic Suspense Boundary
+
+```tsx
+// app/dashboard/loading.tsx
+import { Skeleton } from "@/components/ui/skeleton"
+
+export default function Loading() {
+  return (
+    <div className="flex flex-col gap-4 p-6">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-64 w-full" />
+    </div>
+  )
+}
+```
+
+### error.tsx - Automatic Error Boundary
+
+```tsx
+// app/dashboard/error.tsx
+"use client"
+
+import { Button } from "@/components/ui/button"
+
+export default function Error({
+  error,
+  reset,
+}: {
+  error: Error
+  reset: () => void
+}) {
+  return (
+    <div className="flex flex-col items-center gap-4 p-8">
+      <h2 className="text-lg font-semibold">Something went wrong</h2>
+      <p className="text-muted-foreground">{error.message}</p>
+      <Button onClick={reset}>Try Again</Button>
+    </div>
+  )
+}
+```
+
+### not-found.tsx - 404 UI
+
+```tsx
+// app/dashboard/not-found.tsx
+import { Button } from "@/components/ui/button"
+import Link from "next/link"
+
+export default function NotFound() {
+  return (
+    <div className="flex flex-col items-center gap-4 p-8">
+      <h2 className="text-lg font-semibold">Not Found</h2>
+      <p className="text-muted-foreground">The requested resource does not exist.</p>
+      <Button asChild variant="outline">
+        <Link href="/dashboard">Go Back</Link>
+      </Button>
+    </div>
+  )
+}
+```
+
+## Loading State Golden Rule
+
+**Show loading indicator ONLY when there is no data to display.**
+
+If data already exists, show the existing data with a subtle refresh indicator.
 
 ### Loading State Decision Tree
 
 ```
-Is there an error?
-  → Yes: Show error state with retry option
-  → No: Continue
+First load, no data?
+  --> Show Skeleton placeholder
 
-Is it loading AND we have no data?
-  → Yes: Show loading indicator (spinner/skeleton)
-  → No: Continue
+Refreshing, has existing data?
+  --> Keep showing data, add subtle spinner/indicator
 
-Do we have data?
-  → Yes, with items: Show the data
-  → Yes, but empty: Show empty state
-  → No: Show loading (fallback)
+Background mutation?
+  --> Optimistic update, no loading state
 ```
 
 ### Skeleton vs Spinner
 
-| Use Skeleton When | Use Spinner When |
-|-------------------|------------------|
-| Known content shape | Unknown content shape |
-| List/card layouts | Modal actions |
-| Initial page load | Button submissions |
-| Content placeholders | Inline operations |
+| Use Skeleton When          | Use Spinner When        |
+|----------------------------|-------------------------|
+| Known content shape        | Unknown content shape   |
+| List/card layouts          | Modal actions           |
+| Initial page load          | Button submissions      |
+| Content placeholders       | Inline operations       |
 
-## Error Handling Patterns
+## Suspense Boundaries - Manual Streaming
 
-### The Error Handling Hierarchy
+Wrap independent async sections in their own `<Suspense>` to stream content progressively:
 
-```
-1. Inline error (field-level) → Form validation errors
-2. Toast notification → Recoverable errors, user can retry
-3. Error banner → Page-level errors, data still partially usable
-4. Full error screen → Unrecoverable, needs user action
-```
+```tsx
+// app/dashboard/page.tsx (Server Component - no "use client")
+import { Suspense } from "react"
+import { Skeleton } from "@/components/ui/skeleton"
 
-### Always Show Errors
+export default function Dashboard() {
+  return (
+    <div className="flex flex-col gap-6 p-6">
+      <h1 className="text-2xl font-bold">Dashboard</h1>
 
-**CRITICAL: Never swallow errors silently.**
+      <Suspense fallback={<Skeleton className="h-32 w-full" />}>
+        <StatsCards />
+      </Suspense>
 
-```typescript
-// CORRECT - Error always surfaced to user
-const [createItem, { loading }] = useCreateItemMutation({
-  onCompleted: () => {
-    toast.success({ title: 'Item created' });
-  },
-  onError: (error) => {
-    console.error('createItem failed:', error);
-    toast.error({ title: 'Failed to create item' });
-  },
-});
-
-// WRONG - Error silently caught, user has no idea
-const [createItem] = useCreateItemMutation({
-  onError: (error) => {
-    console.error(error); // User sees nothing!
-  },
-});
-```
-
-### Error State Component Pattern
-
-```typescript
-interface ErrorStateProps {
-  error: Error;
-  onRetry?: () => void;
-  title?: string;
+      <Suspense fallback={<Skeleton className="h-64 w-full" />}>
+        <RecentActivity />
+      </Suspense>
+    </div>
+  )
 }
-
-const ErrorState = ({ error, onRetry, title }: ErrorStateProps) => (
-  <div className="error-state">
-    <Icon name="exclamation-circle" />
-    <h3>{title ?? 'Something went wrong'}</h3>
-    <p>{error.message}</p>
-    {onRetry && (
-      <Button onClick={onRetry}>Try Again</Button>
-    )}
-  </div>
-);
 ```
+
+Each `<Suspense>` boundary streams independently. The shell renders immediately while async children resolve in parallel.
+
+## Error Handling Hierarchy
+
+```
+1. Field-level   --> Inline error message (FormMessage in shadcn)
+2. Action-level  --> Toast via sonner: toast.error("Failed to save")
+3. Section-level --> Alert component inline
+4. Page-level    --> error.tsx boundary
+```
+
+### Field-Level Error
+
+```tsx
+import { FormField, FormItem, FormLabel, FormControl, FormMessage } from "@/components/ui/form"
+import { Input } from "@/components/ui/input"
+
+<FormField
+  control={form.control}
+  name="email"
+  render={({ field }) => (
+    <FormItem>
+      <FormLabel>Email</FormLabel>
+      <FormControl>
+        <Input placeholder="you@example.com" {...field} />
+      </FormControl>
+      <FormMessage /> {/* Renders validation error inline */}
+    </FormItem>
+  )}
+/>
+```
+
+### Action-Level Error (Toast)
+
+```tsx
+import { toast } from "sonner"
+
+async function handleSave() {
+  try {
+    await saveItem(data)
+    toast.success("Changes saved")
+  } catch (error) {
+    console.error("saveItem failed:", error)
+    toast.error("Failed to save changes")
+  }
+}
+```
+
+### Section-Level Error (Inline Alert)
+
+```tsx
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { AlertCircle } from "lucide-react"
+
+{error && (
+  <Alert variant="destructive">
+    <AlertCircle className="h-4 w-4" />
+    <AlertTitle>Error</AlertTitle>
+    <AlertDescription>{error.message}</AlertDescription>
+  </Alert>
+)}
+```
+
+**CRITICAL: Never swallow errors silently. Every error must produce user-visible feedback.**
 
 ## Button State Patterns
 
-### Button Loading State
+### Async Action Button
 
 ```tsx
-<Button
-  onClick={handleSubmit}
-  isLoading={isSubmitting}
-  disabled={!isValid || isSubmitting}
->
-  Submit
+"use client"
+
+import { Button } from "@/components/ui/button"
+import { Loader2 } from "lucide-react"
+
+<Button onClick={handleSubmit} disabled={isSubmitting}>
+  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+  {isSubmitting ? "Saving..." : "Save Changes"}
 </Button>
 ```
 
@@ -136,154 +242,206 @@ const ErrorState = ({ error, onRetry, title }: ErrorStateProps) => (
 **CRITICAL: Always disable triggers during async operations.**
 
 ```tsx
-// CORRECT - Button disabled while loading
-<Button
-  disabled={isSubmitting}
-  isLoading={isSubmitting}
-  onClick={handleSubmit}
->
-  Submit
+// CORRECT - Button disabled and shows loading
+<Button onClick={handleSubmit} disabled={isSubmitting}>
+  {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+  Save
 </Button>
 
-// WRONG - User can tap multiple times
+// WRONG - User can click multiple times
 <Button onClick={handleSubmit}>
-  {isSubmitting ? 'Submitting...' : 'Submit'}
+  {isSubmitting ? "Saving..." : "Save"}
 </Button>
 ```
 
 ## Empty States
 
-### Empty State Requirements
-
-Every list/collection MUST have an empty state:
+**Every list/collection MUST have an empty state.**
 
 ```tsx
-// WRONG - No empty state
-return <FlatList data={items} />;
+import { Card, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
 
-// CORRECT - Explicit empty state
-return (
-  <FlatList
-    data={items}
-    ListEmptyComponent={<EmptyState />}
-  />
-);
+function ItemList({ items }: { items: Item[] }) {
+  if (!items.length) {
+    return (
+      <Card>
+        <CardContent className="flex flex-col items-center gap-2 py-12">
+          <p className="text-muted-foreground">No items yet</p>
+          <Button variant="outline" onClick={onAdd}>
+            Add your first item
+          </Button>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  return (
+    <ul className="flex flex-col gap-2">
+      {items.map((item) => (
+        <ItemRow key={item.id} item={item} />
+      ))}
+    </ul>
+  )
+}
 ```
 
 ### Contextual Empty States
 
 ```tsx
 // Search with no results
-<EmptyState
-  icon="search"
-  title="No results found"
-  description="Try different search terms"
-/>
+<Card>
+  <CardContent className="flex flex-col items-center gap-2 py-12">
+    <Search className="h-8 w-8 text-muted-foreground" />
+    <p className="font-medium">No results found</p>
+    <p className="text-sm text-muted-foreground">Try different search terms</p>
+  </CardContent>
+</Card>
 
-// List with no items yet
-<EmptyState
-  icon="plus-circle"
-  title="No items yet"
-  description="Create your first item"
-  action={{ label: 'Create Item', onClick: handleCreate }}
-/>
+// First-time user, no items created
+<Card>
+  <CardContent className="flex flex-col items-center gap-2 py-12">
+    <PlusCircle className="h-8 w-8 text-muted-foreground" />
+    <p className="font-medium">No projects yet</p>
+    <p className="text-sm text-muted-foreground">Create your first project to get started</p>
+    <Button className="mt-2" onClick={handleCreate}>Create Project</Button>
+  </CardContent>
+</Card>
 ```
 
-## Form Submission Pattern
+## Data Fetching Patterns
+
+### Server Component Fetch (Preferred)
 
 ```tsx
-const MyForm = () => {
-  const [submit, { loading }] = useSubmitMutation({
-    onCompleted: handleSuccess,
-    onError: handleError,
-  });
+// app/users/page.tsx (Server Component - no "use client")
+async function getUsers() {
+  const res = await fetch("https://api.example.com/users", {
+    next: { revalidate: 60 },
+  })
+  if (!res.ok) throw new Error("Failed to fetch users")
+  return res.json()
+}
 
-  const handleSubmit = async () => {
-    if (!isValid) {
-      toast.error({ title: 'Please fix errors' });
-      return;
+export default async function UsersPage() {
+  const users = await getUsers()
+  return <UserList users={users} />
+}
+```
+
+### Client-Side Fetch with Loading/Error States
+
+```tsx
+"use client"
+
+import { useEffect, useState } from "react"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Button } from "@/components/ui/button"
+import { toast } from "sonner"
+
+export function UserSearch() {
+  const [users, setUsers] = useState<User[] | null>(null)
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState<Error | null>(null)
+
+  useEffect(() => {
+    fetchUsers()
+  }, [])
+
+  async function fetchUsers() {
+    try {
+      setIsLoading(true)
+      const res = await fetch("/api/users")
+      if (!res.ok) throw new Error("Failed to fetch")
+      setUsers(await res.json())
+    } catch (e) {
+      const err = e instanceof Error ? e : new Error("Unknown error")
+      setError(err)
+      toast.error(err.message)
+    } finally {
+      setIsLoading(false)
     }
-    await submit({ variables: { input: values } });
-  };
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col items-center gap-4 p-8">
+        <p className="text-muted-foreground">{error.message}</p>
+        <Button onClick={fetchUsers}>Try Again</Button>
+      </div>
+    )
+  }
+
+  if (isLoading && !users) return <Skeleton className="h-64 w-full" />
+  if (!users?.length) return <p className="text-muted-foreground">No users found</p>
 
   return (
-    <form>
-      <Input
-        value={values.name}
-        onChange={handleChange('name')}
-        error={touched.name ? errors.name : undefined}
-      />
-      <Button
-        type="submit"
-        onClick={handleSubmit}
-        disabled={!isValid || loading}
-        isLoading={loading}
-      >
-        Submit
-      </Button>
-    </form>
-  );
-};
+    <ul className="flex flex-col gap-2">
+      {users.map((user) => (
+        <li key={user.id}>{user.name}</li>
+      ))}
+    </ul>
+  )
+}
 ```
 
 ## Anti-Patterns
 
-### Loading States
+```tsx
+// WRONG: FlatList is React Native, not web
+<FlatList data={items} />
+// CORRECT: Use ul with .map() or a virtualized list library
+<ul>{items.map(item => <li key={item.id}>{item.name}</li>)}</ul>
 
-```typescript
-// WRONG - Spinner when data exists (causes flash)
-if (loading) return <Spinner />;
+// WRONG: onPress is React Native
+<Button onPress={handle}>Click</Button>
+// CORRECT: onClick for web
+<Button onClick={handle}>Click</Button>
 
-// CORRECT - Only show loading without data
-if (loading && !data) return <Spinner />;
-```
+// WRONG: isDisabled is not standard HTML/shadcn
+<Button isDisabled={loading}>Save</Button>
+// CORRECT: disabled is the standard prop
+<Button disabled={loading}>Save</Button>
 
-### Error Handling
+// WRONG: Spinner when data already exists (causes flash)
+if (loading) return <Spinner />
+// CORRECT: Only show loading when no data
+if (loading && !data) return <Skeleton className="h-64 w-full" />
 
-```typescript
-// WRONG - Error swallowed
-try {
-  await mutation();
-} catch (e) {
-  console.log(e); // User has no idea!
-}
+// WRONG: Swallowing errors without user feedback
+catch (e) { console.log(e) }
+// CORRECT: Surface error to user
+catch (e) { toast.error("Operation failed"); console.error(e) }
 
-// CORRECT - Error surfaced
-onError: (error) => {
-  console.error('operation failed:', error);
-  toast.error({ title: 'Operation failed' });
-}
-```
-
-### Button States
-
-```typescript
-// WRONG - Button not disabled during submission
-<Button onClick={submit}>Submit</Button>
-
-// CORRECT - Disabled and shows loading
-<Button onClick={submit} disabled={loading} isLoading={loading}>
-  Submit
-</Button>
+// WRONG: Making everything a Client Component
+"use client" // at the top of every file
+// CORRECT: Server Components by default, "use client" only when needed
 ```
 
 ## Checklist
 
-Before completing any UI component:
+Before completing any UI component, verify:
 
 **UI States:**
-- [ ] Error state handled and shown to user
-- [ ] Loading state shown only when no data exists
-- [ ] Empty state provided for collections
+- [ ] Loading state handled (skeleton or spinner)
+- [ ] Error state handled (toast, inline, or boundary)
+- [ ] Empty state provided for all lists/collections
 - [ ] Buttons disabled during async operations
-- [ ] Buttons show loading indicator when appropriate
+- [ ] Success feedback shown (toast or visual indicator)
+
+**Architecture:**
+- [ ] Server Component used where possible
+- [ ] "use client" added only where necessary
+- [ ] Suspense boundaries wrap independent async sections
 
 **Data & Mutations:**
-- [ ] Mutations have onError handler
-- [ ] All user actions have feedback (toast/visual)
+- [ ] Mutations have error handling with user feedback
+- [ ] All user actions produce visible feedback
+- [ ] Optimistic updates used where appropriate
 
 ## Integration with Other Skills
 
-- **graphql-schema**: Use mutation patterns with proper error handling
-- **testing-patterns**: Test all UI states (loading, error, empty, success)
-- **formik-patterns**: Apply form submission patterns
+- **form-patterns**: Apply form validation and submission patterns with shadcn Form components
+- **graphql-schema**: Use query/mutation patterns with proper loading and error states
+- **core-components**: Reference for available shadcn/ui components and their APIs
+- **testing-patterns**: Test all UI states (loading, error, empty, success) for every component
